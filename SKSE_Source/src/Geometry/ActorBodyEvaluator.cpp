@@ -109,18 +109,31 @@ namespace BodyLanguage {
                     return true;
                 }
             }
-            if (!armo->GetPlayable() && armo->armorRating == 0) {
-                return true;
+
+            const RE::TESObjectARMO* resolved = armo;
+            for (int depth = 0; depth < 4 && resolved->armorAddons.empty() && resolved->templateArmor; ++depth) {
+                resolved = resolved->templateArmor;
             }
-            for (const auto* arma : armo->armorAddons) {
+
+            bool hasAnyBipedModel = false;
+            for (const auto* arma : resolved->armorAddons) {
                 if (!arma) {
                     continue;
                 }
                 for (std::uint32_t s = 0; s < RE::SEXES::kTotal; ++s) {
                     const char* rawModel = arma->bipedModels[s].model.c_str();
-                    if (rawModel && *rawModel != '\0' && GetOrIndexGenitalNif(rawModel) != nullptr) {
-                        return true;
+                    if (rawModel && *rawModel != '\0') {
+                        hasAnyBipedModel = true;
+                        if (GetOrIndexGenitalNif(rawModel) != nullptr) {
+                            return true;
+                        }
                     }
+                }
+            }
+
+            if (!armo->GetPlayable() && armo->armorRating == 0) {
+                if (!hasAnyBipedModel || !IsLikelyGarmentArmor(armo)) {
+                    return true;
                 }
             }
             return false;
@@ -174,14 +187,22 @@ namespace BodyLanguage {
         }
 
         const RE::TESObjectARMO* FindArmorInOutfitForm(
+            const RE::Actor* actor,
             const RE::TESForm* form,
             RE::BGSBipedObjectForm::BipedObjectSlot slot,
-            std::size_t depth = 0) noexcept {
+            bool ignoreNakedSkinOrGenitals,
+            std::size_t depth = 0) {
             if (!form || depth > kMaxOutfitDepth) {
                 return nullptr;
             }
             if (const auto* armo = form->As<RE::TESObjectARMO>()) {
-                return armo->HasPartOf(slot) ? armo : nullptr;
+                if (!armo->HasPartOf(slot)) {
+                    return nullptr;
+                }
+                if (ignoreNakedSkinOrGenitals && IsNakedSkinOrGenitalArmor(actor, armo)) {
+                    return nullptr;
+                }
+                return armo;
             }
             if (const auto* levItem = form->As<RE::TESLevItem>()) {
                 if (levItem->chanceNone >= 100 || levItem->entries.empty()) {
@@ -191,8 +212,12 @@ namespace BodyLanguage {
                     levItem->entries.size(),
                     static_cast<std::size_t>(levItem->numEntries));
                 for (std::size_t i = 0; i < count; ++i) {
-                    if (const auto* found =
-                            FindArmorInOutfitForm(levItem->entries[i].form, slot, depth + 1)) {
+                    if (const auto* found = FindArmorInOutfitForm(
+                            actor,
+                            levItem->entries[i].form,
+                            slot,
+                            ignoreNakedSkinOrGenitals,
+                            depth + 1)) {
                         return found;
                     }
                 }
@@ -204,7 +229,8 @@ namespace BodyLanguage {
         // and never allocates temporary InventoryEntryData copies on Skyrim's heap.
         const RE::TESObjectARMO* GetWornArmorReadOnly(
             RE::Actor* actor,
-            RE::BGSBipedObjectForm::BipedObjectSlot slot) {
+            RE::BGSBipedObjectForm::BipedObjectSlot slot,
+            bool ignoreNakedSkinOrGenitals = false) {
             if (!actor || actor->IsDeleted()) {
                 return nullptr;
             }
@@ -226,6 +252,9 @@ namespace BodyLanguage {
                         const std::int32_t netCount =
                             entry->countDelta + GetBaseContainerCount(actor, entry->object);
                         if (netCount > 0 && entry->IsWorn()) {
+                            if (ignoreNakedSkinOrGenitals && IsNakedSkinOrGenitalArmor(actor, armo)) {
+                                continue;
+                            }
                             return armo;
                         }
                     }
@@ -235,7 +264,11 @@ namespace BodyLanguage {
 
             if (const auto* base = actor->GetActorBase(); base && base->defaultOutfit) {
                 for (const auto* item : base->defaultOutfit->outfitItems) {
-                    if (const auto* armo = FindArmorInOutfitForm(item, slot)) {
+                    if (const auto* armo = FindArmorInOutfitForm(
+                            actor,
+                            item,
+                            slot,
+                            ignoreNakedSkinOrGenitals)) {
                         return armo;
                     }
                 }
@@ -512,17 +545,16 @@ namespace BodyLanguage {
         }
         const auto* bodyArmor = GetWornArmorReadOnly(
             actor,
-            RE::BGSBipedObjectForm::BipedObjectSlot::kBody);
-        if (IsNakedSkinOrGenitalArmor(actor, bodyArmor)) {
-            bodyArmor = nullptr;
+            RE::BGSBipedObjectForm::BipedObjectSlot::kBody,
+            true);
+        if (bodyArmor) {
+            return false;
         }
         const auto* chestArmor = GetWornArmorReadOnly(
             actor,
-            RE::BGSBipedObjectForm::BipedObjectSlot::kModChestPrimary);
-        if (IsNakedSkinOrGenitalArmor(actor, chestArmor)) {
-            chestArmor = nullptr;
-        }
-        return !bodyArmor && !chestArmor;
+            RE::BGSBipedObjectForm::BipedObjectSlot::kModChestPrimary,
+            true);
+        return !chestArmor;
     }
 
     RE::TESObjectARMA* ActorBodyEvaluator::ResolveNakedBodyARMA(RE::Actor* actor) const {

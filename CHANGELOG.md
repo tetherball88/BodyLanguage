@@ -2,6 +2,19 @@
 
 All notable changes to TT BodyLanguage will be documented in this file.
 
+## v2.4.1
+
+### Hotfix: Non-Playable Clothing Detection & Faster Startup Indexing
+
+### Fixed
+
+- **Fixed False Naked Detection on Non-Playable NPC Clothing**
+  - Fixed a bug where NPCs wearing `Non-Playable` clothing or dresses with `0` armor rating (such as NPC-only outfit overhauls, SPID/unlootable dress distributions, and vanilla non-playable robes) were falsely reported as naked.
+  - Distinguished real garments (via armor rating/type, standard clothing/armor keywords, ground world models, or named items with value/weight) from bare skin records, genital addons, and invisible utility items, and ensured worn-slot lookup skips ignored skin/overlay items rather than stopping on the first slot match.
+
+- **Prevented Startup Indexer From Scanning Non-Playable Outfits & Creature Meshes**
+  - Tightened startup humanoid body-skin indexing (`NifRingIndexer`) to exclude non-playable garments and unrelated creature races/meshes, reducing game-load initialization time on large modlists.
+
 ## v2.4.0
 
 ### Standalone Modder Public API (C++ & Papyrus), Optional SkyrimNet & Prompt Caching

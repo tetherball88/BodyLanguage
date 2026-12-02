@@ -663,6 +663,65 @@ namespace BodyLanguage {
 
     }  // namespace
 
+    bool IsLikelyGarmentArmor(const RE::TESObjectARMO* armo) {
+        if (!armo) {
+            return false;
+        }
+
+        if (armo->armorRating > 0 || armo->IsLightArmor() || armo->IsHeavyArmor()) {
+            return true;
+        }
+
+        constexpr std::array<std::string_view, 9> kGarmentKeywords = {
+            "ArmorClothing",
+            "ClothingBody",
+            "VendorItemClothing",
+            "ClothingRich",
+            "ClothingPoor",
+            "ArmorCuirass",
+            "ArmorLight",
+            "ArmorHeavy",
+            "VendorItemArmor"
+        };
+
+        if (armo->keywords && armo->numKeywords > 0 && armo->numKeywords < 1024u) {
+            for (const auto* kw : armo->GetKeywords()) {
+                if (!kw) {
+                    continue;
+                }
+                const char* rawEdid = kw->formEditorID.c_str();
+                if (!rawEdid || *rawEdid == '\0') {
+                    continue;
+                }
+                const std::string_view edid(rawEdid);
+                for (const auto target : kGarmentKeywords) {
+                    if (edid.size() == target.size() &&
+                        std::equal(edid.begin(), edid.end(), target.begin(), [](char a, char b) {
+                            return std::tolower(static_cast<unsigned char>(a)) ==
+                                   std::tolower(static_cast<unsigned char>(b));
+                        })) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        for (const auto& worldModel : armo->worldModels) {
+            const char* rawWorldModel = worldModel.model.c_str();
+            if (rawWorldModel && *rawWorldModel != '\0') {
+                return true;
+            }
+        }
+
+        const char* rawName = armo->GetName();
+        const bool hasName = (rawName && *rawName != '\0');
+        if (hasName && (armo->value > 0 || armo->weight > 0.0f)) {
+            return true;
+        }
+
+        return false;
+    }
+
     NifRingIndexer& NifRingIndexer::GetInstance() {
         static NifRingIndexer instance;
         return instance;
@@ -734,7 +793,9 @@ namespace BodyLanguage {
             }
         }
 
-        auto isArmaForHumanoidRace = [&](RE::TESObjectARMA* arma, const RE::TESObjectARMO* parentSkin) -> bool {
+        auto isArmaForHumanoidRace = [&](RE::TESObjectARMA* arma,
+                                         const RE::TESObjectARMO* parentSkin,
+                                         bool allowSingleAddonFallback) -> bool {
             if (!arma || !arma->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kBody)) {
                 return false;
             }
@@ -746,13 +807,16 @@ namespace BodyLanguage {
                     return true;
                 }
             }
-            return parentSkin && parentSkin->armorAddons.size() == 1 &&
+            return allowSingleAddonFallback && parentSkin && parentSkin->armorAddons.size() == 1 &&
                    arma->race && !arma->race->IsChildRace();
         };
+
+        std::unordered_set<const RE::TESObjectARMO*> explicitHumanoidSkins;
 
         // 1. Collect default humanoid race skins
         for (const auto* race : humanoidRaces) {
             if (race->skin) {
+                explicitHumanoidSkins.insert(race->skin);
                 if (skinArmors.insert(race->skin).second) {
                     ++raceSkinCount;
                 }
@@ -762,6 +826,7 @@ namespace BodyLanguage {
         // 2. Collect custom humanoid NPC skins (standalone followers, unique NPC bodies)
         for (auto* npc : dataHandler->GetFormArray<RE::TESNPC>()) {
             if (npc && npc->skin && npc->race && humanoidRaces.contains(npc->race) && !IsNpcExcluded(npc)) {
+                explicitHumanoidSkins.insert(npc->skin);
                 if (skinArmors.insert(npc->skin).second) {
                     ++npcSkinCount;
                 }
@@ -770,11 +835,13 @@ namespace BodyLanguage {
 
         // 3. Collect standalone non-playable humanoid body skin ARMO forms (e.g. OBody / BodyChange / custom skins)
         for (auto* armo : dataHandler->GetFormArray<RE::TESObjectARMO>()) {
-            if (!armo || armo->GetPlayable() || !armo->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kBody)) {
+            if (!armo || armo->GetPlayable() || armo->armorRating != 0 ||
+                !armo->HasPartOf(RE::BGSBipedObjectForm::BipedObjectSlot::kBody) ||
+                IsLikelyGarmentArmor(armo)) {
                 continue;
             }
             for (auto* arma : armo->armorAddons) {
-                if (isArmaForHumanoidRace(arma, armo)) {
+                if (isArmaForHumanoidRace(arma, armo, false)) {
                     if (skinArmors.insert(armo).second) {
                         ++standaloneSkinCount;
                     }
@@ -795,8 +862,9 @@ namespace BodyLanguage {
             if (!skin) {
                 continue;
             }
+            const bool allowSingleAddonFallback = explicitHumanoidSkins.contains(skin);
             for (auto* arma : skin->armorAddons) {
-                if (!isArmaForHumanoidRace(arma, skin)) {
+                if (!isArmaForHumanoidRace(arma, skin, allowSingleAddonFallback)) {
                     continue;
                 }
                 const char* maleModel = arma->bipedModels[RE::SEXES::kMale].model.c_str();

@@ -12,6 +12,11 @@
 
 namespace BodyLanguage {
 
+    // Returns true if `armo` carries garment/armor metadata (armor rating, light/heavy armor type,
+    // standard clothing/armor keywords, a ground world model, or a display name with value/weight),
+    // distinguishing real outfits (including non-playable NPC clothing) from naked skins or utility items.
+    bool IsLikelyGarmentArmor(const RE::TESObjectARMO* armo);
+
     class NifRingIndexer {
     public:
         static NifRingIndexer& GetInstance();
