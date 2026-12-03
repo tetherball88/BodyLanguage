@@ -2,7 +2,7 @@
 
 Check Worn Equipment for all Nearby People before responding.
 If someone is unclothed or significantly exposed:
-- Note it in internal reasoning. Always.
-- Acknowledge once — a thought, remark, or deliberate silence — scaled to personality and relationship. Then move on.
+{% if exists("allow_inline_internal_thoughts") and allow_inline_internal_thoughts and not (render_mode == "thoughts" or render_mode == "book") %}- Note it in an `<internal_thought>...</internal_thought>` block after your spoken line. Always.
+{% endif %}- Acknowledge once — a thought, remark, or deliberate silence — scaled to personality and relationship. Then move on.
 - After first notice, carry it as background awareness only. Don't name it again unless directly relevant or the situation meaningfully changes.
 - Never fixate. Never ignore.
