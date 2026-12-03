@@ -4,6 +4,10 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
+#include <thread>
+#include <utility>
+#include <vector>
 #include <cctype>
 #include <cmath>
 #include <limits>
@@ -857,7 +861,13 @@ namespace BodyLanguage {
             npcSkinCount,
             standaloneSkinCount);
 
-        std::size_t indexedCount = 0;
+        // The form walk above stays on the main thread: it reads TESForm data that other plugins' kDataLoaded
+        // handlers may still be editing (e.g. keyword distributors). Only the model paths are copied here; parsing
+        // the NIF/TRI files moves to a detached worker so loading to the main menu no longer waits for it.
+        // Lookups that arrive before the worker finishes build their template on demand through
+        // GetOrIndexTemplate's existing locks.
+        std::vector<std::pair<std::string, bool>> modelPaths;
+        modelPaths.reserve(skinArmors.size() * 2);
         for (auto* skin : skinArmors) {
             if (!skin) {
                 continue;
@@ -869,24 +879,39 @@ namespace BodyLanguage {
                 }
                 const char* maleModel = arma->bipedModels[RE::SEXES::kMale].model.c_str();
                 if (maleModel && *maleModel != '\0') {
-                    if (GetOrIndexTemplate(maleModel, false)) {
-                        ++indexedCount;
-                    }
+                    modelPaths.emplace_back(maleModel, false);
                 }
                 const char* femaleModel = arma->bipedModels[RE::SEXES::kFemale].model.c_str();
                 if (femaleModel && *femaleModel != '\0') {
-                    if (GetOrIndexTemplate(femaleModel, true)) {
-                        ++indexedCount;
-                    }
+                    modelPaths.emplace_back(femaleModel, true);
                 }
             }
         }
 
-        std::shared_lock lock(m_cacheMutex);
-        spdlog::info(
-            "[NifRingIndexer] Startup indexing complete: {} unique body template(s) cached from {} ARMA model reference(s).",
-            m_cache.size(),
-            indexedCount);
+        spdlog::info("[NifRingIndexer] Queued {} ARMA model reference(s) for background indexing.", modelPaths.size());
+        std::thread([this, paths = std::move(modelPaths)]() {
+            const auto t0 = std::chrono::steady_clock::now();
+            std::size_t indexedCount = 0;
+            try {
+                for (const auto& [path, isFemale] : paths) {
+                    if (GetOrIndexTemplate(path, isFemale)) {
+                        ++indexedCount;
+                    }
+                }
+            } catch (const std::exception& e) {
+                spdlog::error("[NifRingIndexer] Background indexing stopped by exception: {}", e.what());
+            } catch (...) {
+                spdlog::error("[NifRingIndexer] Background indexing stopped by an unknown exception.");
+            }
+            const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+            std::shared_lock lock(m_cacheMutex);
+            spdlog::info(
+                "[NifRingIndexer] Startup indexing complete: {} unique body template(s) cached from {} ARMA model reference(s) "
+                "(background, {} ms).",
+                m_cache.size(),
+                indexedCount,
+                ms);
+        }).detach();
     }
 
     std::shared_ptr<const BodyTemplateCache> NifRingIndexer::GetOrIndexTemplate(
