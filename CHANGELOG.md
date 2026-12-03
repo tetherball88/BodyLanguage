@@ -2,6 +2,16 @@
 
 All notable changes to TT BodyLanguage will be documented in this file.
 
+## v2.4.2
+
+### Hotfix: Exposure Prompt Inline Thoughts Compatibility
+
+### Fixed
+
+- **Fixed Exposure Prompt Tag & Formatting Conflicts (`0501_exposure.prompt`)**
+  - Updated `0501_exposure.prompt` to explicitly specify `<internal_thought>...</internal_thought>` placement after the spoken line when SkyrimNet's inline internal thoughts (`allow_inline_internal_thoughts`) are enabled outside `thoughts` and `book` render modes.
+  - Omitted the internal-reasoning instruction when inline internal thoughts are disabled (or in `thoughts`/`book` modes), preventing models from inventing non-standard reasoning tags that leak into spoken dialogue/TTS or producing malformed narration.
+
 ## v2.4.1
 
 ### Hotfix: Non-Playable Clothing Detection & Faster Startup Indexing
