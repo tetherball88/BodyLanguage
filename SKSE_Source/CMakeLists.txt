@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 # Set your project name. This will be the name of your SKSE .dll file.
-project(BodyLanguage VERSION 2.4.2 LANGUAGES CXX)
+project(BodyLanguage VERSION 2.4.3 LANGUAGES CXX)
 
 # #
 # YOU DO NOT NEED TO EDIT ANYTHING BELOW HERE
@@ -33,9 +33,21 @@ endif()
 # set(OUTPUT_FOLDER "C:/path/to/any/folder")
 
 # Setup your SKSE plugin as an SKSE plugin!
+if(NOT DEFINED ENV{COMMONLIB_SSE_FOLDER} OR "$ENV{COMMONLIB_SSE_FOLDER}" STREQUAL "")
+    message(FATAL_ERROR "Missing COMMONLIB_SSE_FOLDER environment variable (point to MIT FatelessAI/CommonLibVR)")
+endif()
+set(CommonLibPath "$ENV{COMMONLIB_SSE_FOLDER}")
+if(EXISTS "${CommonLibPath}/COPYING.txt" OR EXISTS "${CommonLibPath}/COPYING")
+    message(FATAL_ERROR "Refusing to link GPL CommonLib at '${CommonLibPath}'. Use MIT FatelessAI/CommonLibVR.")
+endif()
+set(CommonLibName "CommonLibSSE")
+set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
+
 find_package(directxtex CONFIG REQUIRED)
 find_package(directxtk CONFIG REQUIRED)
-find_package(CommonLibSSE CONFIG REQUIRED)
+add_subdirectory("${CommonLibPath}" ${CMAKE_CURRENT_BINARY_DIR}/_deps/clib-build EXCLUDE_FROM_ALL)
+get_target_property(COMMONLIB_SRC_DIR CommonLibSSE SOURCE_DIR)
+include("${COMMONLIB_SRC_DIR}/cmake/CommonLibSSE.cmake")
 find_package(nifly CONFIG REQUIRED)
 
 # Collect all source files (scoped strictly to root and src/ so build/vcpkg_installed is never globbed)
