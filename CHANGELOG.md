@@ -4,9 +4,13 @@ All notable changes to TT BodyLanguage will be documented in this file.
 
 ## v2.4.3
 
-### SKSE Runtime & MIT CommonLibVR Migration
+### Faster Startup (Background Body Template Indexing) & MIT CommonLibVR Migration
 
 ### Changed
+
+- **Asynchronous Startup Body Template Indexing** *(thanks to @27Bslash6, PR #6)*
+  - Moved startup NIF/TRI body template parsing out of the synchronous `kDataLoaded` callback onto a below-normal-priority background worker thread, eliminating multi-second game startup stalls before reaching the main menu on large modlists.
+  - Kept humanoid skin form discovery (`TESForm` scanning) on the main thread during `kDataLoaded` for safe compatibility with keyword distributors, while any actor evaluated before background indexing finishes continues to build its template on demand via the existing thread-safe cache.
 
 - **SKSE Runtime & Compatibility**
   - Rebuilt `BodyLanguage.dll` against MIT-licensed `FatelessAI/CommonLibVR` with Address Library v5 support (covering Skyrim SE `1.5.97`, AE `1.6.x` / `1.7.x`, and VR).

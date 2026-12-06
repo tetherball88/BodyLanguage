@@ -2,18 +2,19 @@
 
 #include "Geometry/NifRingIndexer.h"
 
+#include <Windows.h>
 #include <algorithm>
 #include <array>
-#include <chrono>
-#include <thread>
-#include <utility>
-#include <vector>
 #include <cctype>
+#include <chrono>
 #include <cmath>
+#include <exception>
 #include <limits>
 #include <mutex>
 #include <numbers>
+#include <thread>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include <spdlog/spdlog.h>
@@ -890,6 +891,7 @@ namespace BodyLanguage {
 
         spdlog::info("[NifRingIndexer] Queued {} ARMA model reference(s) for background indexing.", modelPaths.size());
         std::thread([this, paths = std::move(modelPaths)]() {
+            ::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
             const auto t0 = std::chrono::steady_clock::now();
             std::size_t indexedCount = 0;
             try {
@@ -903,11 +905,12 @@ namespace BodyLanguage {
             } catch (...) {
                 spdlog::error("[NifRingIndexer] Background indexing stopped by an unknown exception.");
             }
-            const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+            const auto elapsed = std::chrono::steady_clock::now() - t0;
+            const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count();
             std::shared_lock lock(m_cacheMutex);
             spdlog::info(
-                "[NifRingIndexer] Startup indexing complete: {} unique body template(s) cached from {} ARMA model reference(s) "
-                "(background, {} ms).",
+                "[NifRingIndexer] Startup indexing complete: {} unique body template(s) cached from {} ARMA model "
+                "reference(s) (background, {} ms).",
                 m_cache.size(),
                 indexedCount,
                 ms);

@@ -2,16 +2,12 @@
 
 ## Mandatory Workflow Rules
 
-1. **Do NOT Try to Build C++**
-   - Never run CMake configuration or build commands (`cmake`, `msbuild`, `ninja`, `cl.exe`, `vcpkg install`, etc.).
-   - Do not invoke build tasks or test compilation via terminal commands. The user manages all C++ compilation and build verification externally.
-
-2. **Do NOT Leave Outdated or Deprecated Code**
+1. **Do NOT Leave Outdated or Deprecated Code**
    - When refactoring or replacing a subsystem, **delete** all superseded classes, functions, headers, `.cpp` files, and obsolete configuration/data files immediately.
    - Do not leave commented-out code blocks, `#if 0` dead regions, `[[deprecated]]` shims, unused helper functions, or legacy fallback paths unless explicitly requested by the user.
    - Keep `CMakeLists.txt`, `vcpkg.json`, `#include` directives, and `plugin.cpp` clean of any references to removed modules or unused third-party libraries.
 
-3. **Strictly Body-Type Agnostic & Calibrated to Real-World Anthropometric Golden Standards**
+2. **Strictly Body-Type Agnostic & Calibrated to Real-World Anthropometric Golden Standards**
    - The entire geometry and classification pipeline must remain 100% **body-type agnostic** (no hardcoded assumptions, branches, or slider-name checks for 3BA, BHUNP, UNP, CBBE, HIMBO, SAM, Vanilla, etc.).
    - All measurements, ratios, and thresholds in `geometryThresholds.json` / `PhysiqueClassifier.cpp` must be derived purely from 3D mesh geometry and calibrated against an objective **real-world human anthropometric "Golden Standard"** (cm / inches), never tuned to force an equal statistical distribution across a specific user's log or modlist.
 
