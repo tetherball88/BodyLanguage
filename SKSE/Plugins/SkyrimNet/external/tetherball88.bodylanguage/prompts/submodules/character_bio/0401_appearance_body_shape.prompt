@@ -2,5 +2,9 @@
 {% set isFullDescription = _profile or render_mode == "dialogue_target" %}
 {% set shouldRender = isFullDescription or render_mode == "short_inline" %}
 {% if not decnpc(actorUUID).isVirtual and shouldRender and ttlb_is_excluded(actorUUID) != "true" %}
-    {{render_subcomponent("body_language", render_mode)}}
+    {# Animals and other creatures have no humanoid body to measure, so they get no body section. Beast forms keep theirs. #}
+    {% set bodyParts = ttlb_get_body_parts(actorUUID) %}
+    {% if bodyParts.valid or ttlb_get_beast_form(actorUUID) != "" %}
+        {{render_subcomponent("body_language", render_mode)}}
+    {% endif %}
 {% endif %}
